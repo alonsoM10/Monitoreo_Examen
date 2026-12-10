@@ -1,0 +1,50 @@
+# Reglas de grabacion (recording rules): precalculan los SLI cada 15 s.
+# Los dashboards leen estas series ya calculadas en vez de repetir la consulta
+# completa en cada panel y cada refresco: menos carga y el mismo resultado en todos lados.
+# Convencion de nombres de Prometheus: nivel:metrica:operacion.
+
+groups:
+  - name: andysmotors-sli
+    rules:
+      # Disponibilidad tecnica por plataforma, en %. SLO >= 99,5 / SLA >= 99,0.
+      - record: servicio:disponibilidad:pct5m
+        expr: |
+          100 * (1 -
+            sum by (servicio) (rate(http_requests_total{status_code=~"5.."}[5m]))
+            /
+            sum by (servicio) (rate(http_requests_total[5m]))
+          )
+
+      # Latencia p95 por plataforma, en segundos. SLO <= 2 s / SLA <= 3 s.
+      - record: servicio:latencia_p95:seg5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, servicio) (rate(http_request_duration_seconds_bucket[5m]))
+          )
+
+      # Latencia p95 de cada dependencia (otra plataforma o el proveedor externo).
+      # Aisla gateway_lento: sube destino="gateway-externo" y la CPU no cambia.
+      - record: destino:latencia_dependencia_p95:seg5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, servicio, destino) (rate(dependencia_request_duration_seconds_bucket[5m]))
+          )
+
+      # Exito de negocio de Agenda, en %: confirmados en BD / solicitados. SLO >= 99 / SLA >= 98.
+      # Es la unica senal de agenda_silenciosa: la API responde 201 y no hay errores.
+      - record: agenda:exito_negocio:pct5m
+        expr: |
+          100 * sum(rate(agendamientos_confirmados_total[5m]))
+              / sum(rate(agendamientos_solicitados_total[5m]))
+
+      # Vinculacion del CRM, en %: oportunidades con cliente / creadas. Detecta crm_huerfano.
+      - record: crm:vinculacion:pct5m
+        expr: |
+          100 * sum(rate(oportunidades_vinculadas_total[5m]))
+              / sum(rate(oportunidades_creadas_total[5m]))
+
+      # Rechazo de pagos, en %. Lo normal es 4%; gateway_rechazos lo lleva a ~45%.
+      - record: pagos:rechazo:pct5m
+        expr: |
+          100 * sum(rate(pagos_total{resultado!="aprobado"}[5m]))
+              / sum(rate(pagos_total[5m]))

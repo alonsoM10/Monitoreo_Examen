@@ -1,0 +1,51 @@
+# Configuracion de Prometheus para Andys Motors (EFT ADY1103).
+# Prometheus corre con network_mode: host, por eso todos los targets son localhost.
+
+global:
+  scrape_interval: 15s        # cada 15 s lee /metrics de cada target
+  scrape_timeout: 10s         # si un target tarda mas de 10 s, ese scrape cuenta como fallido (up = 0)
+  evaluation_interval: 15s    # cada 15 s recalcula las reglas de reglas.yml
+  external_labels:
+    empresa: andysmotors      # identifica el origen si se federa o se envia a otro sistema
+    entorno: laboratorio
+
+rule_files:
+  - /etc/prometheus/reglas.yml   # SLIs precalculados (disponibilidad, p95, exito de negocio)
+
+scrape_configs:
+  # 1) Las seis plataformas del caso. Cada app ya agrega la etiqueta "servicio"
+  #    (web, stock, agenda, crm, pagos, gateway), asi que se agrupa con by (servicio).
+  - job_name: andysmotors-plataformas
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - localhost:8081   # web: metricas RED y visitas agendadas que el sitio CREE exitosas
+          - localhost:8082   # stock: consultas y vehiculos disponibles
+          - localhost:8083   # agenda: agendamientos solicitados vs confirmados (falla silenciosa)
+          - localhost:8084   # crm: oportunidades creadas vs vinculadas
+          - localhost:8085   # pagos: pagos por resultado, monto y latencia del proveedor
+          - localhost:8086   # gateway: autorizaciones del proveedor externo de pagos
+        labels:
+          capa: aplicacion   # separa aplicacion de infraestructura en los dashboards
+
+  # 2) HAProxy: la vista del balanceador (exporter nativo en :8404/metrics).
+  - job_name: haproxy-borde
+    static_configs:
+      - targets: ["localhost:8404"]
+        labels:
+          capa: borde
+
+  # 3) node_exporter: CPU, memoria, disco y red de la EC2.
+  - job_name: node-ec2
+    static_configs:
+      - targets: ["localhost:9100"]
+        labels:
+          capa: infraestructura
+          instancia: andys-motors-eft   # nombre legible en vez de localhost:9100
+
+  # 4) El propio Prometheus, para vigilar que el monitoreo tambien este sano.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          capa: monitoreo

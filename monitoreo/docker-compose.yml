@@ -1,0 +1,61 @@
+# Stack de monitoreo Open Source para Andys Motors (EFT ADY1103).
+#
+# Corre en la MISMA EC2 que el entorno del caso (demo del profesor).
+# Se levanta desde esta carpeta con:
+#   docker compose up -d
+#
+# Decision de red: los tres servicios usan network_mode: host.
+#   - Prometheus ve las plataformas en localhost:8081-8086 y HAProxy en localhost:8404,
+#     igual que se ven desde la instancia, sin depender de la red de Docker del caso.
+#   - node_exporter necesita la red del host para medir las interfaces reales de la EC2.
+#   - Grafana llega al metadata service de la EC2 (IMDS) sin saltos extra, asi el
+#     datasource de CloudWatch usa el rol LabRole de la instancia y no hay llaves en el codigo.
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0          # version fija: el resultado es reproducible
+    container_name: monitoreo-prometheus
+    network_mode: host                      # escucha en :9090 de la EC2
+    restart: unless-stopped                 # vuelve solo al encender la instancia del lab
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml   # configuracion de scrape
+      - --storage.tsdb.path=/prometheus                # donde guarda las series
+      - --storage.tsdb.retention.time=15d              # rotacion: borra datos de mas de 15 dias
+      - --storage.tsdb.retention.size=2GB              # y nunca ocupa mas de 2 GB del disco
+      - --web.enable-lifecycle                         # permite recargar con POST /-/reload
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro  # solo lectura
+      - ./prometheus/reglas.yml:/etc/prometheus/reglas.yml:ro          # reglas de grabacion
+      - datos_prometheus:/prometheus                                   # sobrevive a reinicios
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: monitoreo-node-exporter
+    network_mode: host                      # expone :9100 y ve la red real de la EC2
+    pid: host                               # ve los procesos del host, no solo los del contenedor
+    restart: unless-stopped
+    command:
+      - --path.procfs=/host/proc            # CPU y memoria se leen del /proc del host
+      - --path.sysfs=/host/sys              # dispositivos y red desde el /sys del host
+      - --path.rootfs=/rootfs               # disco del host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: monitoreo-grafana
+    network_mode: host                      # escucha en :3000
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Define GRAFANA_ADMIN_PASSWORD en .env}  # sin clave en el repo
+      AWS_REGION: us-east-1                 # region de CloudWatch del Learner Lab
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro  # datasources y dashboards como codigo
+      - datos_grafana:/var/lib/grafana
+
+volumes:
+  datos_prometheus:
+  datos_grafana:

@@ -1,0 +1,21 @@
+# Datasources de Grafana definidos como codigo: se crean solos al levantar el contenedor.
+apiVersion: 1
+
+datasources:
+  # Metricas de infraestructura, aplicacion y negocio.
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy                 # Grafana consulta desde el servidor, no desde el navegador
+    url: http://localhost:9090    # mismo host (network_mode: host)
+    isDefault: true
+    jsonData:
+      timeInterval: 15s           # igual al scrape_interval: evita huecos en rate()
+
+  # Metricas de AWS (CloudWatch): alarma de negocio y costo de la observabilidad.
+  - name: CloudWatch
+    uid: cloudwatch
+    type: cloudwatch
+    jsonData:
+      authType: default           # usa el rol de la instancia (LabRole): sin llaves en el codigo
+      defaultRegion: us-east-1

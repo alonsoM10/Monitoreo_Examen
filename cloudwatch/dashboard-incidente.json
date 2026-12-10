@@ -1,0 +1,82 @@
+{
+  "widgets": [
+    {
+      "type": "text", "x": 0, "y": 0, "width": 24, "height": 3,
+      "properties": {
+        "markdown": "# Andys Motors - Incidente INC-2026-1114 (vista unificada)\nLogs de las 6 plataformas en `/andysmotors/plataformas`. **Runbook:** 1) Si la alarma esta en ALARM, revisar *Agendamientos perdidos por sucursal*. 2) Comparar con CPU/memoria: si estan planas, la falla es de negocio, no del servidor. 3) Seguir el `request_id` en Logs Insights."
+      }
+    },
+    {
+      "type": "alarm", "x": 0, "y": 3, "width": 8, "height": 4,
+      "properties": {
+        "title": "Estado de las alarmas de negocio",
+        "alarms": [
+          "arn:aws:cloudwatch:us-east-1:__CUENTA__:alarm:AndysMotors-Agenda-Silenciosa",
+          "arn:aws:cloudwatch:us-east-1:__CUENTA__:alarm:AndysMotors-Pagos-Lentos"
+        ]
+      }
+    },
+    {
+      "type": "metric", "x": 8, "y": 3, "width": 16, "height": 4,
+      "properties": {
+        "title": "Eventos de negocio fallidos (suma del periodo, eventos)",
+        "view": "singleValue", "region": "us-east-1", "stat": "Sum", "period": 300, "setPeriodToTimeRange": true,
+        "metrics": [
+          ["AndysMotors", "AgendamientosDescartados", { "label": "Agendamientos descartados" }],
+          ["AndysMotors", "OportunidadesHuerfanas", { "label": "Oportunidades sin cliente" }],
+          ["AndysMotors", "PagosLentos", { "label": "Pagos > 3 s" }]
+        ]
+      }
+    },
+    {
+      "type": "metric", "x": 0, "y": 7, "width": 12, "height": 6,
+      "properties": {
+        "title": "Eventos de negocio fallidos por minuto (eventos/min)",
+        "view": "timeSeries", "region": "us-east-1", "stat": "Sum", "period": 60,
+        "yAxis": { "left": { "label": "eventos/min", "min": 0 } },
+        "annotations": { "horizontal": [{ "label": "Umbral alarma agenda (>= 1)", "value": 1 }] },
+        "metrics": [
+          ["AndysMotors", "AgendamientosDescartados", { "label": "Agendamientos descartados" }],
+          ["AndysMotors", "OportunidadesHuerfanas", { "label": "Oportunidades sin cliente" }],
+          ["AndysMotors", "PagosLentos", { "label": "Pagos > 3 s" }]
+        ]
+      }
+    },
+    {
+      "type": "metric", "x": 12, "y": 7, "width": 12, "height": 6,
+      "properties": {
+        "title": "Servidor EC2: CPU y memoria (%)",
+        "view": "timeSeries", "region": "us-east-1", "period": 60,
+        "yAxis": { "left": { "label": "%", "min": 0, "max": 100 } },
+        "metrics": [
+          [{ "expression": "SEARCH('{AWS/EC2,InstanceId} MetricName=\"CPUUtilization\"', 'Average', 60)", "id": "cpu", "label": "CPU" }],
+          [{ "expression": "SEARCH('{CWAgent,InstanceId} MetricName=\"mem_used_percent\"', 'Average', 60)", "id": "mem", "label": "Memoria" }]
+        ]
+      }
+    },
+    {
+      "type": "log", "x": 0, "y": 13, "width": 12, "height": 6,
+      "properties": {
+        "title": "Agendamientos perdidos por sucursal (clientes que llegaran sin cita)",
+        "region": "us-east-1", "view": "bar",
+        "query": "SOURCE '/andysmotors/plataformas' | filter mensaje = \"agendamiento descartado sin persistir\" | stats count(*) as agendamientos_perdidos by sucursal | sort agendamientos_perdidos desc"
+      }
+    },
+    {
+      "type": "log", "x": 12, "y": 13, "width": 12, "height": 6,
+      "properties": {
+        "title": "Latencia p95 por plataforma (ms) desde los logs",
+        "region": "us-east-1", "view": "timeSeries",
+        "query": "SOURCE '/andysmotors/plataformas' | filter ispresent(duracion_ms) | stats pct(duracion_ms, 95) as p95_ms by servicio, bin(1m)"
+      }
+    },
+    {
+      "type": "log", "x": 0, "y": 19, "width": 24, "height": 6,
+      "properties": {
+        "title": "Eventos criticos por plataforma y mensaje (warn y error)",
+        "region": "us-east-1", "view": "table",
+        "query": "SOURCE '/andysmotors/plataformas' | filter nivel in [\"warn\", \"error\"] and mensaje != \"escenario de falla modificado\" | stats count(*) as eventos by servicio, mensaje | sort eventos desc"
+      }
+    }
+  ]
+}
