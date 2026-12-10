@@ -80,6 +80,7 @@ CloudWatch = logs centralizados y alarma administrada que no depende del servido
 | [`monitoreo/prometheus/prometheus.yml`](monitoreo/prometheus/prometheus.yml) | 8 targets: 6 plataformas, HAProxy y node_exporter |
 | [`monitoreo/prometheus/reglas.yml`](monitoreo/prometheus/reglas.yml) | SLIs precalculados (recording rules) |
 | [`monitoreo/prometheus/consultas_promql.md`](monitoreo/prometheus/consultas_promql.md) | Consultas PromQL |
+| [`monitoreo/grafana/provisioning/`](monitoreo/grafana/provisioning/) | Datasources y los 3 dashboards como código |
 
 <!-- TODO: captura de Status > Targets con todo UP. -->
 <!-- TODO: captura de cada consulta PromQL durante su falla. -->

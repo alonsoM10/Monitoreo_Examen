@@ -1,0 +1,10 @@
+# Carga los dashboards desde archivos JSON del repo (dashboards como codigo).
+apiVersion: 1
+
+providers:
+  - name: andysmotors
+    folder: Andys Motors                                  # carpeta donde aparecen en Grafana
+    type: file
+    allowUiUpdates: true                                  # se pueden ajustar desde la web para probar
+    options:
+      path: /etc/grafana/provisioning/dashboards/json     # los 3 JSON de este repo

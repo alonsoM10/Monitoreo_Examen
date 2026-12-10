@@ -1,0 +1,92 @@
+{
+  "uid": "andys-negocio",
+  "title": "Andys Motors - Negocio",
+  "description": "Audiencia: gerencia comercial. ¿Se están concretando las visitas, las oportunidades y los pagos?",
+  "tags": ["andysmotors", "negocio", "eft"],
+  "schemaVersion": 39,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "10s",
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Visitas agendadas que sí quedaron registradas (%)",
+      "description": "Meta 99% (SLO), mínimo comprometido 98% (SLA). Bajo 98% hay clientes que llegarán a sucursal sin cita.",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "agenda:exito_negocio:pct5m", "legendFormat": "Visitas registradas" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "min": 0, "max": 100, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 98 }, { "color": "green", "value": 99 }] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "area", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2, "type": "gauge", "title": "Oportunidades de venta con cliente asignado (%)",
+      "description": "Bajo 98% los vendedores no ven a sus clientes en el CRM.",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "crm:vinculacion:pct5m", "legendFormat": "Con cliente" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "min": 0, "max": 100, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 98 }, { "color": "green", "value": 99 }] } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdMarkers": true }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Pagos aprobados (CLP por hora)",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(rate(monto_transado_clp_total[5m])) * 3600", "legendFormat": "CLP/h" }],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Visitas pedidas vs. registradas (por minuto)",
+      "description": "Si la línea verde se separa de la azul, se están perdiendo visitas aunque el sistema responda OK.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(agendamientos_solicitados_total[5m])) * 60", "legendFormat": "Pedidas por clientes" },
+        { "refId": "B", "expr": "sum(rate(agendamientos_confirmados_total[5m])) * 60", "legendFormat": "Registradas en sistema" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 1, "min": 0,
+        "custom": { "axisLabel": "Visitas por minuto", "lineWidth": 2, "fillOpacity": 10 }, "color": { "mode": "palette-classic" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Pedidas por clientes" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }] },
+          { "matcher": { "id": "byName", "options": "Registradas en sistema" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }] }
+        ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 5, "type": "piechart", "title": "Resultado de los pagos (en el período)",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum by (resultado) (increase(pagos_total[$__range]))", "legendFormat": "{{resultado}}", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "aprobado" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }] },
+          { "matcher": { "id": "byName", "options": "rechazado" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }] },
+          { "matcher": { "id": "byName", "options": "error" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] }
+        ] },
+      "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 6, "type": "bargauge", "title": "Visitas perdidas por sucursal (en el período)",
+      "description": "Clientes a recontactar antes de que lleguen a la sucursal.",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "clamp_min(sum by (sucursal) (increase(agendamientos_solicitados_total[$__range])) - sum by (sucursal) (increase(agendamientos_confirmados_total[$__range])), 0)", "legendFormat": "{{sucursal}}", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0, "min": 0, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 10 }] } }, "overrides": [] },
+      "options": { "orientation": "horizontal", "displayMode": "gradient", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Pagos rechazados o con error (% del total)",
+      "description": "Lo normal es 4%. Sobre 10% hay reservas que no se concretarán.",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "pagos:rechazo:pct5m", "legendFormat": "Pagos fallidos" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "min": 0,
+        "custom": { "axisLabel": "Pagos fallidos (%)", "thresholdsStyle": { "mode": "line+area" }, "lineWidth": 2 },
+        "color": { "mode": "fixed", "fixedColor": "orange" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "transparent", "value": null }, { "color": "yellow", "value": 4 }, { "color": "red", "value": 10 }] } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    }
+  ]
+}

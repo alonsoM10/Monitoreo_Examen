@@ -1,0 +1,92 @@
+{
+  "uid": "andys-infra",
+  "title": "Andys Motors - Infraestructura y rendimiento técnico",
+  "description": "Audiencia: equipo técnico. ¿Está sana la plataforma? ¿Qué componente o dependencia se degradó?",
+  "tags": ["andysmotors", "infraestructura", "eft"],
+  "schemaVersion": 39,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "10s",
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Targets caídos (scrape fallido)",
+      "description": "Cantidad de targets con up = 0. Cualquier valor sobre 0 es una plataforma sin telemetría.",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "count(up == 0) or vector(0)", "legendFormat": "caídos" }],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2, "type": "gauge", "title": "CPU de la EC2 (%)",
+      "description": "Si la CPU está normal mientras otros paneles fallan, el servidor no es la causa.",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))", "legendFormat": "CPU" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "decimals": 1, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 85 }] } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdMarkers": true }
+    },
+    {
+      "id": 3, "type": "bargauge", "title": "Memoria y disco de la EC2 (%)",
+      "gridPos": { "h": 5, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)", "legendFormat": "Memoria" },
+        { "refId": "B", "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})", "legendFormat": "Disco /" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "decimals": 1, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 90 }] } }, "overrides": [] },
+      "options": { "orientation": "horizontal", "displayMode": "gradient", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Disponibilidad técnica por plataforma (% respuestas no-5xx)",
+      "description": "SLO 99,5% (amarillo) y SLA 99% (rojo).",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "servicio:disponibilidad:pct5m", "legendFormat": "{{servicio}}" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2, "max": 100,
+        "custom": { "axisLabel": "Disponibilidad (%)", "thresholdsStyle": { "mode": "line+area" }, "lineWidth": 2 },
+        "color": { "mode": "palette-classic" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 99 }, { "color": "transparent", "value": 99.5 }] } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["min", "lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Latencia p95 por plataforma (segundos)",
+      "description": "SLO 2 s (amarillo) y SLA 3 s (rojo). db_lenta sube varias plataformas a la vez.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "servicio:latencia_p95:seg5m", "legendFormat": "{{servicio}}" }],
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 2, "min": 0,
+        "custom": { "axisLabel": "p95 (s)", "thresholdsStyle": { "mode": "line+area" }, "lineWidth": 2 },
+        "color": { "mode": "palette-classic" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "transparent", "value": null }, { "color": "yellow", "value": 2 }, { "color": "red", "value": 3 }] } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["max", "lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Latencia p95 de dependencias (segundos): ¿propia o del proveedor?",
+      "description": "gateway_lento sube solo destino gateway-externo, con la CPU sin cambios.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "destino:latencia_dependencia_p95:seg5m", "legendFormat": "{{servicio}} → {{destino}}" }],
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 2, "min": 0,
+        "custom": { "axisLabel": "p95 (s)", "thresholdsStyle": { "mode": "line" }, "lineWidth": 2 },
+        "color": { "mode": "palette-classic" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "transparent", "value": null }, { "color": "red", "value": 3 }] } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Pagos rechazados por el proveedor (% respuestas 402)",
+      "description": "Normal 4%. gateway_rechazos lo lleva a ~45%.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "100 * sum(rate(http_requests_total{servicio=\"pagos\",status_code=\"402\"}[5m])) / sum(rate(http_requests_total{servicio=\"pagos\"}[5m]))", "legendFormat": "402 en pagos" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "min": 0,
+        "custom": { "axisLabel": "Rechazo (%)", "thresholdsStyle": { "mode": "line+area" }, "lineWidth": 2, "fillOpacity": 15 },
+        "color": { "mode": "fixed", "fixedColor": "orange" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "transparent", "value": null }, { "color": "yellow", "value": 4 }, { "color": "red", "value": 10 }] } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    }
+  ]
+}

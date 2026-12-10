@@ -1,0 +1,2 @@
+# Fuerza saltos de linea LF: los scripts y configs se ejecutan en Linux (EC2).
+* text=auto eol=lf

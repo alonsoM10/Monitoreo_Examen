@@ -1,0 +1,86 @@
+{
+  "uid": "andys-costos",
+  "title": "Andys Motors - Costos y Pérdidas",
+  "description": "Audiencia: gerencia general y finanzas. ¿Cuánto dinero se pierde ahora y cuánto cuesta evitarlo? Parámetros: sección 4.2 del post-mortem.",
+  "tags": ["andysmotors", "finops", "eft"],
+  "schemaVersion": 39,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "10s",
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Pérdida estimada en el período (CLP)",
+      "description": "Visitas perdidas × 279.720 + oportunidades sin cliente × 186.480 + pagos fallidos sobre el 4% normal × 22% de abandono × 1.132.200.",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "instant": true, "legendFormat": "Pérdida",
+        "expr": "(clamp_min(sum(increase(agendamientos_solicitados_total[$__range])) - sum(increase(agendamientos_confirmados_total[$__range])), 0) * 279720 or vector(0)) + (clamp_min(sum(increase(oportunidades_creadas_total[$__range])) - sum(increase(oportunidades_vinculadas_total[$__range])), 0) * 186480 or vector(0)) + (clamp_min(sum(increase(pagos_total{resultado!=\"aprobado\"}[$__range])) - 0.04 * sum(increase(pagos_total[$__range])), 0) * 0.22 * 1132200 or vector(0))" }],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 1000000 }] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Pérdida por minuto ahora (CLP/min)",
+      "description": "Velocidad a la que se pierde dinero en los últimos 5 minutos.",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "legendFormat": "CLP/min",
+        "expr": "60 * ((clamp_min(sum(rate(agendamientos_solicitados_total[5m])) - sum(rate(agendamientos_confirmados_total[5m])), 0) * 279720 or vector(0)) + (clamp_min(sum(rate(oportunidades_creadas_total[5m])) - sum(rate(oportunidades_vinculadas_total[5m])), 0) * 186480 or vector(0)) + (clamp_min(sum(rate(pagos_total{resultado!=\"aprobado\"}[5m])) - 0.04 * sum(rate(pagos_total[5m])), 0) * 0.22 * 1132200 or vector(0)))" }],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0, "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 100000 }] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Costo de la observabilidad (CLP por mes)",
+      "description": "USD 41,39/mes (EC2 t3.medium, EBS, CloudWatch Logs, métricas, alarmas y dashboard) × 950. Detalle en README 4.6.",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "vector(41.39 * 950)", "legendFormat": "Costo mensual" }],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Pérdida por minuto según causa (CLP/min)",
+      "gridPos": { "h": 8, "w": 16, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "legendFormat": "Visitas no registradas", "expr": "60 * clamp_min(sum(rate(agendamientos_solicitados_total[5m])) - sum(rate(agendamientos_confirmados_total[5m])), 0) * 279720" },
+        { "refId": "B", "legendFormat": "Oportunidades sin cliente", "expr": "60 * clamp_min(sum(rate(oportunidades_creadas_total[5m])) - sum(rate(oportunidades_vinculadas_total[5m])), 0) * 186480" },
+        { "refId": "C", "legendFormat": "Pagos fallidos sobre lo normal", "expr": "60 * clamp_min(sum(rate(pagos_total{resultado!=\"aprobado\"}[5m])) - 0.04 * sum(rate(pagos_total[5m])), 0) * 0.22 * 1132200" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0, "min": 0,
+        "custom": { "axisLabel": "CLP por minuto", "drawStyle": "line", "lineWidth": 2, "fillOpacity": 30, "stacking": { "mode": "normal" } },
+        "color": { "mode": "palette-classic" } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["max", "mean"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 5, "type": "piechart", "title": "Pérdida del período por causa (CLP)",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "instant": true, "legendFormat": "Visitas", "expr": "clamp_min(sum(increase(agendamientos_solicitados_total[$__range])) - sum(increase(agendamientos_confirmados_total[$__range])), 0) * 279720" },
+        { "refId": "B", "instant": true, "legendFormat": "CRM", "expr": "clamp_min(sum(increase(oportunidades_creadas_total[$__range])) - sum(increase(oportunidades_vinculadas_total[$__range])), 0) * 186480" },
+        { "refId": "C", "instant": true, "legendFormat": "Pagos", "expr": "clamp_min(sum(increase(pagos_total{resultado!=\"aprobado\"}[$__range])) - 0.04 * sum(increase(pagos_total[$__range])), 0) * 0.22 * 1132200" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0 }, "overrides": [] },
+      "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 6, "type": "bargauge", "title": "Pérdida del período vs. costo de un mes de observabilidad (CLP)",
+      "description": "Cuando la barra roja supera a la azul, el incidente ya costó más que un mes de la solución.",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "instant": true, "legendFormat": "Pérdida del período",
+          "expr": "(clamp_min(sum(increase(agendamientos_solicitados_total[$__range])) - sum(increase(agendamientos_confirmados_total[$__range])), 0) * 279720 or vector(0)) + (clamp_min(sum(increase(oportunidades_creadas_total[$__range])) - sum(increase(oportunidades_vinculadas_total[$__range])), 0) * 186480 or vector(0)) + (clamp_min(sum(increase(pagos_total{resultado!=\"aprobado\"}[$__range])) - 0.04 * sum(increase(pagos_total[$__range])), 0) * 0.22 * 1132200 or vector(0))" },
+        { "refId": "B", "instant": true, "legendFormat": "Costo mensual observabilidad", "expr": "vector(41.39 * 950)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0, "min": 0 },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Pérdida del período" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] },
+          { "matcher": { "id": "byName", "options": "Costo mensual observabilidad" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }] }
+        ] },
+      "options": { "orientation": "horizontal", "displayMode": "basic", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    }
+  ]
+}
