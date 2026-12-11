@@ -145,10 +145,13 @@ Un monitoreo que se apaga junto con el servidor vigilado no sirve para un incide
 
 **Evidencia — los 9 targets activos:**
 
-| Captura | Qué muestra |
-|---|---|
-| [`evidencias/promql/01-prometheus-targets-plataformas.png`](evidencias/promql/01-prometheus-targets-plataformas.png) | `andysmotors-plataformas` 6/6 UP |
-| [`evidencias/promql/02-prometheus-targets-infra.png`](evidencias/promql/02-prometheus-targets-infra.png) | `haproxy-borde` 1/1, `node-ec2` 1/1 y `prometheus` 1/1 UP |
+![Targets de las 6 plataformas en estado UP](evidencias/promql/01-prometheus-targets-plataformas.png)
+
+*Las 6 plataformas (`andysmotors-plataformas` 6/6 UP), cada una exponiendo su `/metrics`.*
+
+![Targets de HAProxy, node_exporter y Prometheus en estado UP](evidencias/promql/02-prometheus-targets-infra.png)
+
+*Los 3 targets restantes: `haproxy-borde` 1/1, `node-ec2` 1/1 y `prometheus` 1/1. Total: 9 targets UP.*
 
 > **Por completar:** captura de cada consulta de [`consultas_promql.md`](monitoreo/prometheus/consultas_promql.md) ejecutada en Grafana Explore mientras su falla estaba activa, en `evidencias/promql/`.
 
@@ -200,10 +203,13 @@ La descripción de la alarma viaja dentro del correo y señala el siguiente paso
 
 **Evidencia disponible:**
 
-| Captura | Eslabón |
-|---|---|
-| [`evidencias/cloudwatch/01-sns-suscripcion-confirmada.png`](evidencias/cloudwatch/01-sns-suscripcion-confirmada.png) | Suscripción SNS confirmada |
-| [`evidencias/cloudwatch/02-correo-alarma-estado-ok.png`](evidencias/cloudwatch/02-correo-alarma-estado-ok.png) | Correo de la alarma en estado `OK` (línea base) |
+![Suscripción de SNS confirmada](evidencias/cloudwatch/01-sns-suscripcion-confirmada.png)
+
+*Eslabón 6: la suscripción al tópico `andysmotors-alertas` confirmada, con su ARN.*
+
+![Correo de la alarma entregado por SNS](evidencias/cloudwatch/02-correo-alarma-estado-ok.png)
+
+*El correo que entrega SNS, aquí con la alarma `AndysMotors-Pagos-Lentos` volviendo a `OK`. Trae el nombre de la alarma, el cambio de estado, la descripción con el runbook y el dato exacto que cruzó el umbral.*
 
 > **Por completar:** capturas de los eslabones 1 a 5 (línea de log en el stream, filtro métrico, gráfico de la métrica y alarma en estado `ALARM` en la consola) y del correo de `ALARM` recibido a las 03:14:32 UTC.
 
@@ -267,14 +273,33 @@ Los tres dashboards se grabaron reaccionando en tiempo real durante la simulaci�
 
 **Capturas estáticas del incidente:**
 
-| Captura | Momento |
-|---|---|
-| [`01-negocio-cero-por-ciento.png`](evidencias/dashboards/01-negocio-cero-por-ciento.png) | Visitas registradas en 0,0% con la infraestructura en verde |
-| [`02-negocio-tijera.png`](evidencias/dashboards/02-negocio-tijera.png) | La divergencia entre visitas pedidas y registradas |
-| [`03-infra-db-lenta.png`](evidencias/dashboards/03-infra-db-lenta.png) | Latencia p95 disparada en 4 plataformas |
-| [`04-costos-durante.png`](evidencias/dashboards/04-costos-durante.png) | Pérdida acumulada creciendo por causa |
-| [`05-negocio-pico.png`](evidencias/dashboards/05-negocio-pico.png) | Las cuatro fallas conviviendo |
-| [`06-costos-pico-maximo.png`](evidencias/dashboards/06-costos-pico-maximo.png) | Máximo de pérdida por minuto |
+![Los tres dashboards provisionados en Grafana](evidencias/dashboards/00-los-tres-dashboards.png)
+
+*Los tres dashboards cargados como código desde `monitoreo/grafana/provisioning/`, cada uno con sus etiquetas.*
+
+![Visitas registradas en 0,0% mientras la infraestructura sigue verde](evidencias/dashboards/01-negocio-cero-por-ciento.png)
+
+*El panel de éxito de agenda en **0,0%**: ninguna visita se está guardando. Al mismo tiempo, la infraestructura no reporta un solo error.*
+
+![Divergencia entre visitas pedidas y visitas registradas](evidencias/dashboards/02-negocio-tijera.png)
+
+*La tijera. La curva azul son las visitas que los clientes piden; la verde, las que quedan guardadas. A partir de `agenda_silenciosa` dejan de coincidir y no se vuelven a juntar.*
+
+![Latencia p95 disparada en cuatro plataformas](evidencias/dashboards/03-infra-db-lenta.png)
+
+*`db_lenta` activa: el p95 salta de 5 ms a más de un segundo en `stock`, `crm`, `pagos` y `web`, y la disponibilidad cae bajo el SLO de 99%. **`agenda` sigue en 4,78 ms**, porque ya no consulta la base de datos.*
+
+![Pérdida acumulada creciendo, desglosada por causa](evidencias/dashboards/04-costos-durante.png)
+
+*El dashboard de Costos traduce la falla a pesos y separa la pérdida por causa: visitas, CRM y pagos.*
+
+![Las fallas conviviendo en el dashboard de Negocio](evidencias/dashboards/05-negocio-pico.png)
+
+*El peor momento: 0% de agendas, 0% de oportunidades vinculadas, los pagos rechazándose en masa y más de 900 visitas perdidas repartidas en las cinco sucursales.*
+
+![Máximo de pérdida por minuto](evidencias/dashboards/06-costos-pico-maximo.png)
+
+*Pico de pérdida con las tres causas apiladas. El panel de la derecha muestra, en el mismo plano, lo que cuesta la observabilidad al mes.*
 
 **Un detalle que conviene señalar en la defensa:** mientras `db_lenta` degradaba a `stock`, `crm`, `pagos` y `web`, la plataforma `agenda` se mantuvo en **4,78 ms**, la más rápida de todas. No porque funcionara bien, sino porque había dejado de escribir en la base de datos. En un monitoreo puramente técnico, la plataforma averiada era la que mejor se veía.
 
@@ -299,7 +324,33 @@ Dos matices honestos sobre esta tabla:
 
 Aun así, el contraste con el incidente real es el que importa: de **cinco fallas encadenadas**, el monitoreo anterior detectó cero, y la empresa se enteró por un reclamo tres horas después.
 
+**Cómo se ejecutó la simulación:**
+
+![Verificación de las cinco plataformas antes de simular](evidencias/simulacion/01-verificacion-5-plataformas.png)
+
+*Antes de lanzar: las cinco plataformas que reciben los escenarios de falla responden `200` al panel `/admin/fallas`.*
+
+![Plan de la línea de tiempo del incidente](evidencias/simulacion/02-plan-linea-de-tiempo.png)
+
+*El plan que imprime `simular_incidente.py`: en qué minuto real entra y sale cada falla.*
+
+![Arranque de la simulación y bitácora generada](evidencias/simulacion/03-bitacora-en-pantalla.png)
+
+*Arranque real a las 03:07:50 UTC con `--velocidad 12`: entorno verificado, partida desde un entorno limpio y ruta de la bitácora CSV.*
+
 > **Por completar:** adjuntar `evidencias/simulacion/bitacora_incidente_20261211-030750.csv` descargado de la instancia, y confirmar la hora del correo de `AndysMotors-Pagos-Lentos` en estado `ALARM`.
+
+### 4.9 Presentación de la defensa
+
+[`presentacion/Presentacion_EFT_AndysMotors_Alonso_Mieres.pptx`](presentacion/Presentacion_EFT_AndysMotors_Alonso_Mieres.pptx) — 14 diapositivas para una defensa de 10 a 15 minutos ante audiencia mixta, apoyada solo en las evidencias de este repositorio, **sin consola en vivo**. Cada diapositiva incluye notas del orador.
+
+| Bloque | Diapositivas | Contenido |
+|---|---|---|
+| El problema | 2 a 4 | El costo del incidente, las cinco fallas y por qué el monitoreo no las vio |
+| La solución | 5 | La arquitectura y la justificación de los dos sistemas de monitoreo |
+| Los dashboards | 6 a 9 | Las capturas de `evidencias/dashboards/` comentadas una por una |
+| Trazabilidad | 10 y 11 | La cadena del log al correo y el contenido de la notificación |
+| FinOps y cierre | 12 a 14 | Costo contra pérdida evitada, comparación antes/después y conclusión |
 
 ## 5. Conclusiones
 
