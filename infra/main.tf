@@ -51,7 +51,7 @@ resource "aws_security_group" "andys" {
     cidr_blocks = [var.admin_cidr]
   }
   ingress {
-    description = "Prometheus (Status > Targets)"
+    description = "Prometheus: consultas y estado de los targets"
     from_port   = 9090
     to_port     = 9090
     protocol    = "tcp"
