@@ -29,11 +29,12 @@
       "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdMarkers": true }
     },
     {
-      "id": 3, "type": "stat", "title": "Pagos aprobados (CLP por hora)",
+      "id": 3, "type": "stat", "title": "Pagos aprobados (millones de CLP por hora)",
+      "description": "Dinero que la plataforma de Pagos está procesando con éxito. Si cae, el negocio se está deteniendo.",
       "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "refId": "A", "expr": "sum(rate(monto_transado_clp_total[5m])) * 3600", "legendFormat": "CLP/h" }],
-      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "targets": [{ "refId": "A", "expr": "sum(rate(monto_transado_clp_total[5m])) * 3600 / 1e6", "legendFormat": "MM CLP/h" }],
+      "fieldConfig": { "defaults": { "unit": "prefix:$", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
       "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
     },
     {
