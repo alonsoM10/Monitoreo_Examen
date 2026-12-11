@@ -4,3 +4,7 @@
 *.tfstate
 *.tfstate.*
 terraform.tfvars
+
+# Grabaciones maestras y respaldos: solo van los clips de evidencias/dashboards/
+evidencias/*.mp4
+*.zip
